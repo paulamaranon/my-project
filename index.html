@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sparkle Town Defenders</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; overflow: hidden;
+    background: #8fd694; font-family: 'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', 'Trebuchet MS', sans-serif;
+    width: 100%; height: 100%;
+  }
+  canvas { display: block; background: #8fd694; cursor: crosshair; }
+
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 12px 16px; pointer-events: none; color: #4a3b2a;
+  }
+  .hud-box {
+    background: linear-gradient(#fffaf0, #ffefd6);
+    border: 3px solid #ffb703;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.12), 0 8px 16px rgba(0,0,0,0.18);
+    border-radius: 16px; padding: 9px 16px;
+    font-size: 16px; line-height: 1.6; font-weight: bold;
+  }
+  .stat-row { display: flex; align-items: center; gap: 7px; }
+  .stat-icon { flex: none; display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25)); }
+  #coinDisplay { color: #e08e00; }
+  #timerDisplay { font-weight: bold; font-size: 22px; letter-spacing: 0.5px; color: #6a4fcf; }
+  #coreHpBarOuter {
+    width: 160px; height: 15px; background: #f1e4c8;
+    border-radius: 8px; overflow: hidden; margin-top: 4px;
+    border: 2px solid #d8c39a;
+  }
+  #coreHpBarInner {
+    height: 100%; width: 100%;
+    background: linear-gradient(#8de88f, #4fb955);
+    transition: width 0.15s, background 0.2s;
+  }
+
+  #tooltip {
+    position: fixed; pointer-events: none; color: #4a3b2a;
+    background: linear-gradient(#fffaf0, #ffefd6);
+    border: 2px solid #ffb703;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    padding: 5px 11px; border-radius: 10px;
+    font-size: 13px; font-weight: bold; display: none; white-space: nowrap; z-index: 5;
+  }
+
+  #flash {
+    position: fixed; top: 74px; left: 50%; transform: translateX(-50%);
+    color: #ff7a3c; font-weight: bold; font-size: 18px;
+    text-shadow: 0 1px 3px rgba(255,255,255,0.85);
+    opacity: 0; pointer-events: none; transition: opacity 0.15s;
+  }
+
+  #centerMsg {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(70,55,20,0.35); z-index: 10; text-align: center;
+  }
+  #centerPanel {
+    background: linear-gradient(#fffaf0, #ffefd6);
+    border: 4px solid #4fb955;
+    border-radius: 22px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.3);
+    padding: 36px 50px;
+    color: #4a3b2a;
+    animation: popIn 0.3s ease-out;
+  }
+  #centerPanel.lose { border-color: #ff8a63; }
+  #centerMsg h1 { font-size: 42px; margin: 0 0 10px; color: #3f9c46; }
+  #centerPanel.lose h1 { color: #e2603f; }
+  #centerMsg p { font-size: 16px; margin: 4px 0; color: #6b5a44; }
+  #centerMsg button {
+    margin-top: 22px; padding: 12px 30px; font-size: 18px; cursor: pointer;
+    border: none; border-radius: 30px;
+    background: linear-gradient(#ffd166, #ffb703); color: #4a3b2a;
+    font-weight: bold; letter-spacing: 0.3px;
+    box-shadow: 0 5px 0 #d99400, 0 8px 14px rgba(0,0,0,0.25);
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  #centerMsg button:hover { filter: brightness(1.05); }
+  #centerMsg button:active { transform: translateY(3px); box-shadow: 0 2px 0 #d99400; }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.88) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  #howto {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    color: #4a3b2a; font-size: 13px; font-weight: bold;
+    background: linear-gradient(#fffaf0, #ffefd6);
+    border: 2px solid #ffb703;
+    padding: 6px 14px; border-radius: 20px; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-box">
+    <div class="stat-row">
+      <svg class="stat-icon" width="18" height="18" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" fill="#ffd447" stroke="#c9930f" stroke-width="1.5"/>
+        <circle cx="12" cy="12" r="6.5" fill="none" stroke="#c9930f" stroke-width="1.2" opacity="0.6"/>
+      </svg>
+      <span id="coinDisplay">Coins: 0</span>
+    </div>
+    <div class="stat-row" style="margin-top:3px;">
+      <svg class="stat-icon" width="18" height="18" viewBox="0 0 24 24">
+        <path d="M13 2 L5 14 H11 L9 22 L19 9 H13 Z" fill="#ffb703" stroke="#c97a00" stroke-width="1"/>
+      </svg>
+      <span>Power Lv. <span id="weaponLevel">1</span></span>
+    </div>
+  </div>
+  <div class="hud-box" style="text-align:center;">
+    <div id="timerDisplay">10:00</div>
+    <div class="stat-row" style="justify-content:center; font-size:12px; margin-top:3px; opacity:0.9;">
+      <svg class="stat-icon" width="14" height="14" viewBox="0 0 24 24">
+        <path d="M12 21s-7-4.6-9.5-9.2C1 8.8 2.4 5.5 5.6 5c2-.3 3.6.6 4.7 2.1C11.4 5.6 13 4.7 15 5c3.2.5 4.6 3.8 3.1 6.8C15.5 16.4 12 21 12 21z" fill="#ff8fc7" stroke="#c9548f" stroke-width="0.8"/>
+      </svg>
+      <span>Home Health</span>
+    </div>
+    <div id="coreHpBarOuter"><div id="coreHpBarInner"></div></div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+<div id="flash"></div>
+<div id="howto">WASD to move &nbsp;|&nbsp; Aim with mouse &nbsp;|&nbsp; Click to zap &nbsp;|&nbsp; Click town spots to build &amp; power up!</div>
+
+<div id="centerMsg">
+  <div id="centerPanel">
+    <h1 id="centerTitle">Hooray!</h1>
+    <p id="centerSub">You saved Sparkle Town!</p>
+    <button id="restartBtn">Play Again</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Setup & constants ----------
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // ---------- UI (DOM presentation layer) ----------
+  // Caches element refs once and exposes intent-named methods, so game-logic
+  // code never touches the DOM directly.
+  const UI = {
+    coinsEl: document.getElementById('coinDisplay'),
+    weaponLevelEl: document.getElementById('weaponLevel'),
+    timerEl: document.getElementById('timerDisplay'),
+    coreHpBarEl: document.getElementById('coreHpBarInner'),
+    tooltipEl: document.getElementById('tooltip'),
+    flashEl: document.getElementById('flash'),
+    centerMsgEl: document.getElementById('centerMsg'),
+    centerPanelEl: document.getElementById('centerPanel'),
+    centerTitleEl: document.getElementById('centerTitle'),
+    centerSubEl: document.getElementById('centerSub'),
+    restartBtnEl: document.getElementById('restartBtn'),
+    _flashTimer: null,
+
+    setCoins(amount) {
+      this.coinsEl.textContent = 'Coins: ' + amount;
+    },
+    setWeaponLevel(level) {
+      this.weaponLevelEl.textContent = level;
+    },
+    setTimer(text) {
+      this.timerEl.textContent = text;
+    },
+    setCoreHealth(frac) {
+      this.coreHpBarEl.style.width = Math.max(0, frac * 100) + '%';
+      this.coreHpBarEl.style.background = frac > 0.5
+        ? 'linear-gradient(#8de88f, #4fb955)'
+        : (frac > 0.25 ? 'linear-gradient(#ffd166, #e0a020)' : 'linear-gradient(#ff9d7a, #e2603f)');
+    },
+    showTooltip(text, x, y) {
+      this.tooltipEl.style.display = 'block';
+      this.tooltipEl.style.left = (x + 16) + 'px';
+      this.tooltipEl.style.top = (y + 16) + 'px';
+      this.tooltipEl.textContent = text;
+    },
+    hideTooltip() {
+      this.tooltipEl.style.display = 'none';
+    },
+    flash(msg) {
+      this.flashEl.textContent = msg;
+      this.flashEl.style.opacity = '1';
+      clearTimeout(this._flashTimer);
+      this._flashTimer = setTimeout(() => { this.flashEl.style.opacity = '0'; }, 900);
+    },
+    showEndScreen(won, subText) {
+      this.centerTitleEl.textContent = won ? 'Hooray!' : 'Oh No!';
+      this.centerSubEl.textContent = subText;
+      this.centerPanelEl.classList.toggle('lose', !won);
+      this.centerMsgEl.style.display = 'flex';
+    },
+  };
+
+  const WORLD = { w: 2400, h: 2400 };
+  const CORE_POS = { x: WORLD.w / 2, y: WORLD.h / 2 };
+  const WIN_TIME = 10 * 60; // seconds
+
+  const COLORS = {
+    ground: '#8fd694',
+    groundLine: 'rgba(255,255,255,0.08)',
+    player: '#4fd1ff',
+    playerGun: '#2b6ea8',
+    bulletPlayer: '#fff58a',
+    bulletTower: '#8be9ff',
+    enemyFast: '#c583f0',
+    enemyTank: '#ff9d5c',
+    coin: '#ffd447',
+    towerEmpty: 'rgba(255,255,255,0.3)',
+    tower: '#5fc7c2',
+    towerRange: 'rgba(95,199,194,0.15)',
+    core: '#ff9ecf',
+    forge: '#9b7dff',
+  };
+
+  // ---------- Visual helpers ----------
+  function shade(hex, percent) {
+    const num = parseInt(hex.slice(1), 16);
+    const amt = Math.round(255 * (percent / 100));
+    let r = (num >> 16) + amt;
+    let g = ((num >> 8) & 0xff) + amt;
+    let b = (num & 0xff) + amt;
+    r = clamp(r, 0, 255); g = clamp(g, 0, 255); b = clamp(b, 0, 255);
+    return `rgb(${r},${g},${b})`;
+  }
+  function fillRadialCircle(sx, sy, r, baseColor, lightPct, darkPct) {
+    const grad = ctx.createRadialGradient(
+      sx - r * 0.35, sy - r * 0.4, r * 0.1,
+      sx, sy, r
+    );
+    grad.addColorStop(0, shade(baseColor, lightPct ?? 35));
+    grad.addColorStop(1, shade(baseColor, darkPct ?? -22));
+    ctx.fillStyle = grad;
+  }
+  function drawShadow(sx, sy, r) {
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + r * 0.55, r * 0.85, r * 0.32, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.fill();
+  }
+  // Gradient-filled circle with an optional ambient glow and a stroke —
+  // the shared "body" look used by every game-piece circle (core, forge,
+  // towers, enemies, coin, player). Callers still draw drawShadow()
+  // themselves wherever ordering relative to other sprites matters.
+  function drawShadedCircle(sx, sy, r, baseColor, opts) {
+    opts = opts || {};
+    if (opts.glowColor) {
+      ctx.save();
+      ctx.shadowColor = opts.glowColor;
+      ctx.shadowBlur = opts.glowBlur ?? 16;
+    }
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    if (opts.flatFill) {
+      ctx.fillStyle = opts.flatFill;
+    } else {
+      fillRadialCircle(sx, sy, r, baseColor, opts.lightPct, opts.darkPct);
+    }
+    ctx.fill();
+    if (opts.glowColor) ctx.restore();
+    ctx.strokeStyle = opts.strokeColor ?? 'rgba(0,0,0,0.4)';
+    ctx.lineWidth = opts.strokeWidth ?? 2;
+    ctx.stroke();
+  }
+
+  // ---------- Input ----------
+  const keys = {};
+  const mouse = { x: canvas.width / 2, y: canvas.height / 2, down: false };
+  window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+  canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  canvas.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    mouse.down = true;
+    handleWorldClick(e.clientX, e.clientY);
+  });
+  canvas.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ---------- Camera ----------
+  const camera = { x: 0, y: 0 };
+  function worldToScreen(x, y) { return { x: x - camera.x, y: y - camera.y }; }
+  function screenToWorld(x, y) { return { x: x + camera.x, y: y + camera.y }; }
+
+  // ---------- Game state ----------
+  const state = {
+    coins: 30,
+    elapsed: 0,
+    running: true,
+    ended: false,
+  };
+
+  function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  // ---------- Player ----------
+  const player = {
+    x: CORE_POS.x, y: CORE_POS.y - 120,
+    r: 16, speed: 260,
+    hp: 100, maxHp: 100,
+    weaponLevel: 1,
+    baseDamage: 10, baseFireRate: 4, // shots/sec
+    fireCooldown: 0,
+    pickupRadius: 70,
+  };
+  function playerDamage() { return player.baseDamage + (player.weaponLevel - 1) * 6; }
+  function playerFireRate() { return player.baseFireRate + (player.weaponLevel - 1) * 0.9; }
+  const WEAPON_MAX_LEVEL = 5;
+  function weaponUpgradeCost() { return 25 + (player.weaponLevel - 1) * 30; }
+
+  // ---------- Town core ----------
+  const core = { x: CORE_POS.x, y: CORE_POS.y, r: 46, hp: 200, maxHp: 200 };
+  const CORE_REPAIR_AMOUNT = 40;
+  const CORE_REPAIR_COST = 15;
+
+  // ---------- Forge ----------
+  const forge = { x: CORE_POS.x + 140, y: CORE_POS.y + 40, r: 26 };
+
+  // ---------- Tower spots ----------
+  const TOWER_BUILD_COST = 20;
+  const TOWER_MAX_LEVEL = 4;
+  function towerUpgradeCost(level) { return 20 + level * 25; }
+  const towers = [
+    { x: CORE_POS.x - 180, y: CORE_POS.y - 60, built: false, level: 0, cooldown: 0, r: 20 },
+    { x: CORE_POS.x + 60,  y: CORE_POS.y - 190, built: false, level: 0, cooldown: 0, r: 20 },
+    { x: CORE_POS.x - 40,  y: CORE_POS.y + 190, built: false, level: 0, cooldown: 0, r: 20 },
+  ];
+  function towerRange(t) { return 180 + t.level * 40; }
+  function towerDamage(t) { return 8 + t.level * 8; }
+  function towerFireRate(t) { return 1.2 + t.level * 0.5; }
+
+  // ---------- Environment decoration ----------
+  const decorations = [];
+  (function generateDecorations() {
+    const avoidPoints = [
+      { x: core.x, y: core.y, r: core.r + 100 },
+      { x: forge.x, y: forge.y, r: forge.r + 90 },
+      ...towers.map(t => ({ x: t.x, y: t.y, r: t.r + 90 })),
+    ];
+    const target = 170;
+    let placed = 0, attempts = 0;
+    while (placed < target && attempts < target * 25) {
+      attempts++;
+      const x = Math.random() * WORLD.w;
+      const y = Math.random() * WORLD.h;
+      let blocked = false;
+      for (const p of avoidPoints) {
+        if (dist(x, y, p.x, p.y) < p.r) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      const roll = Math.random();
+      const type = roll < 0.4 ? 'tree' : (roll < 0.6 ? 'bush' : (roll < 0.85 ? 'flower' : 'rock'));
+      const flowerColors = ['#ff8fc7', '#ffd166', '#8ecae6', '#c9f28f', '#d0a6ff'];
+      const color = flowerColors[Math.floor(Math.random() * flowerColors.length)];
+      decorations.push({ x, y, type, scale: 0.8 + Math.random() * 0.6, rot: Math.random() * Math.PI * 2, color });
+      placed++;
+    }
+  })();
+
+  // ---------- Entities ----------
+  let enemies = [];
+  let bullets = [];
+  let coinDrops = [];
+  let floatTexts = [];
+  let particles = [];
+
+  const ENEMY_TYPES = {
+    fast: { hp: 18, speed: 130, radius: 12, dmgToCore: 6, attackInterval: 0.6, coinMin: 2, coinMax: 4, color: COLORS.enemyFast },
+    tank: { hp: 70, speed: 55, radius: 20, dmgToCore: 18, attackInterval: 1.1, coinMin: 5, coinMax: 9, color: COLORS.enemyTank },
+  };
+
+  function spawnEnemy(type) {
+    const cfg = ENEMY_TYPES[type];
+    const angle = Math.random() * Math.PI * 2;
+    const spawnDist = 1050 + Math.random() * 100;
+    const x = CORE_POS.x + Math.cos(angle) * spawnDist;
+    const y = CORE_POS.y + Math.sin(angle) * spawnDist;
+    const difficultyMul = 1 + state.elapsed / 240; // slow HP/dmg creep
+    enemies.push({
+      type, x, y, r: cfg.radius,
+      hp: cfg.hp * difficultyMul, maxHp: cfg.hp * difficultyMul,
+      speed: cfg.speed, dmgToCore: cfg.dmgToCore,
+      attackInterval: cfg.attackInterval, attackTimer: 0,
+      coinMin: cfg.coinMin, coinMax: cfg.coinMax, color: cfg.color,
+      hitFlash: 0,
+    });
+  }
+
+  // ---------- Spawner / difficulty ----------
+  let spawnTimer = 0;
+  function spawnIntervalNow() {
+    // starts slow (~2.2s), tightens toward ~0.5s over 8 minutes
+    const t = clamp(state.elapsed / 480, 0, 1);
+    return 2.2 - t * 1.7;
+  }
+  function tankChanceNow() {
+    return clamp(0.08 + state.elapsed / 900, 0.08, 0.55);
+  }
+  function updateSpawner(dt) {
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTimer = spawnIntervalNow();
+      const type = Math.random() < tankChanceNow() ? 'tank' : 'fast';
+      spawnEnemy(type);
+      // occasionally double-spawn once things ramp up
+      if (state.elapsed > 200 && Math.random() < 0.25) {
+        spawnEnemy(Math.random() < tankChanceNow() ? 'tank' : 'fast');
+      }
+    }
+  }
+
+  // ---------- Combat helpers ----------
+  function fireBullet(x, y, angle, damage, speed, color, fromTower) {
+    bullets.push({
+      x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      damage, r: fromTower ? 5 : 4, color, life: 1.4,
+    });
+  }
+
+  function addFloatText(x, y, text, color) {
+    floatTexts.push({ x, y, text, color, life: 0.8, vy: -30 });
+  }
+
+  function spawnSparks(x, y, color, count, speedMin, speedMax) {
+    speedMin = speedMin ?? 50; speedMax = speedMax ?? 180;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speedMin + Math.random() * (speedMax - speedMin);
+      particles.push({
+        kind: 'spark', x, y,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        r: 2 + Math.random() * 2, color,
+        life: 0.35 + Math.random() * 0.25, maxLife: 0.6,
+      });
+    }
+  }
+
+  function spawnRing(x, y, color, maxR, life) {
+    maxR = maxR ?? 45; life = life ?? 0.35;
+    particles.push({ kind: 'ring', x, y, r: 4, maxR, color, life, maxLife: life });
+  }
+
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.kind === 'spark') {
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.vx *= 0.9; p.vy *= 0.9;
+      } else if (p.kind === 'ring') {
+        const t = 1 - clamp(p.life / p.maxLife, 0, 1);
+        p.r = 4 + (p.maxR - 4) * t;
+      }
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function drawParticles() {
+    for (const p of particles) {
+      const s = worldToScreen(p.x, p.y);
+      const alpha = clamp(p.life / p.maxLife, 0, 1);
+      if (p.kind === 'spark') {
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+      } else if (p.kind === 'ring') {
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, p.r, 0, Math.PI * 2);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function killEnemy(e) {
+    const g = Math.round(e.coinMin + Math.random() * (e.coinMax - e.coinMin));
+    coinDrops.push({ x: e.x, y: e.y, amount: g, r: 7 });
+  }
+
+  // ---------- Interactable world objects (build/upgrade/repair) ----------
+  // Each entry owns its own hit-test radius, hover description, and click
+  // behavior in one place, instead of that logic being duplicated between
+  // a click handler and a tooltip function. Checked in this priority order
+  // (core, forge, towers) — the original click/hover behavior when spots
+  // are close enough to overlap.
+  const interactables = [
+    {
+      x: core.x, y: core.y, hitRadius: core.r + 10,
+      describe() {
+        return core.hp >= core.maxHp
+          ? 'Home (all fixed!)'
+          : `Fix Home — ${CORE_REPAIR_COST} coins (+${CORE_REPAIR_AMOUNT} HP)`;
+      },
+      interact() {
+        if (core.hp >= core.maxHp) { UI.flash('Home is already all fixed!'); return; }
+        if (state.coins < CORE_REPAIR_COST) { UI.flash('Not enough coins to fix Home!'); return; }
+        state.coins -= CORE_REPAIR_COST;
+        core.hp = Math.min(core.maxHp, core.hp + CORE_REPAIR_AMOUNT);
+        addFloatText(core.x, core.y - core.r, '+HP', '#7CFF7C');
+        spawnRing(core.x, core.y, '#7CFF7C', 60, 0.35);
+      },
+    },
+    {
+      x: forge.x, y: forge.y, hitRadius: forge.r + 10,
+      describe() {
+        return player.weaponLevel >= WEAPON_MAX_LEVEL
+          ? 'Power Station (max power!)'
+          : `Power Station — Boost Blaster: ${weaponUpgradeCost()} coins (Lv ${player.weaponLevel} → ${player.weaponLevel + 1})`;
+      },
+      interact() {
+        if (player.weaponLevel >= WEAPON_MAX_LEVEL) { UI.flash('Your blaster is already max power!'); return; }
+        const cost = weaponUpgradeCost();
+        if (state.coins < cost) { UI.flash('Not enough coins to power up!'); return; }
+        state.coins -= cost;
+        player.weaponLevel++;
+        UI.setWeaponLevel(player.weaponLevel);
+        addFloatText(forge.x, forge.y - forge.r, 'Power Lv ' + player.weaponLevel, '#ffd447');
+        spawnRing(forge.x, forge.y, '#ffd447', 45, 0.35);
+      },
+    },
+    ...towers.map(t => ({
+      x: t.x, y: t.y, hitRadius: t.r + 12,
+      describe() {
+        if (!t.built) return `Build Tower — ${TOWER_BUILD_COST} coins`;
+        return t.level >= TOWER_MAX_LEVEL
+          ? `Tower (max power, Lv ${t.level})`
+          : `Power Up Tower — ${towerUpgradeCost(t.level)} coins (Lv ${t.level} → ${t.level + 1})`;
+      },
+      interact() {
+        if (!t.built) {
+          if (state.coins < TOWER_BUILD_COST) { UI.flash('Not enough coins to build!'); return; }
+          state.coins -= TOWER_BUILD_COST;
+          t.built = true; t.level = 1;
+          addFloatText(t.x, t.y - t.r, 'Tower built!', '#a5f3ff');
+          spawnRing(t.x, t.y, '#a5f3ff', 50, 0.35);
+        } else {
+          if (t.level >= TOWER_MAX_LEVEL) { UI.flash('This tower is already super strong!'); return; }
+          const cost = towerUpgradeCost(t.level);
+          if (state.coins < cost) { UI.flash('Not enough coins to power up!'); return; }
+          state.coins -= cost;
+          t.level++;
+          addFloatText(t.x, t.y - t.r, 'Tower Lv ' + t.level, '#a5f3ff');
+          spawnRing(t.x, t.y, '#a5f3ff', 50, 0.35);
+        }
+      },
+    })),
+  ];
+
+  function findInteractableAt(worldX, worldY) {
+    for (const it of interactables) {
+      if (dist(worldX, worldY, it.x, it.y) <= it.hitRadius) return it;
+    }
+    return null;
+  }
+
+  function handleWorldClick(screenX, screenY) {
+    if (state.ended) return;
+    const w = screenToWorld(screenX, screenY);
+    const it = findInteractableAt(w.x, w.y);
+    if (it) it.interact();
+  }
+
+  // ---------- Hover tooltip ----------
+  function updateTooltip() {
+    const w = screenToWorld(mouse.x, mouse.y);
+    const it = findInteractableAt(w.x, w.y);
+    const text = it ? it.describe() : null;
+    if (text) {
+      UI.showTooltip(text, mouse.x, mouse.y);
+      canvas.style.cursor = 'pointer';
+    } else {
+      UI.hideTooltip();
+      canvas.style.cursor = 'crosshair';
+    }
+  }
+
+  // ---------- Update ----------
+  let lastTime = performance.now();
+
+  function updatePlayer(dt) {
+    let dx = 0, dy = 0;
+    if (keys['w']) dy -= 1;
+    if (keys['s']) dy += 1;
+    if (keys['a']) dx -= 1;
+    if (keys['d']) dx += 1;
+    if (dx !== 0 || dy !== 0) {
+      const len = Math.hypot(dx, dy);
+      player.x += (dx / len) * player.speed * dt;
+      player.y += (dy / len) * player.speed * dt;
+      player.x = clamp(player.x, 0, WORLD.w);
+      player.y = clamp(player.y, 0, WORLD.h);
+    }
+
+    player.fireCooldown -= dt;
+    if (mouse.down && player.fireCooldown <= 0) {
+      player.fireCooldown = 1 / playerFireRate();
+      const w = screenToWorld(mouse.x, mouse.y);
+      const angle = Math.atan2(w.y - player.y, w.x - player.x);
+      fireBullet(
+        player.x + Math.cos(angle) * (player.r + 4),
+        player.y + Math.sin(angle) * (player.r + 4),
+        angle, playerDamage(), 620, COLORS.bulletPlayer, false
+      );
+    }
+
+    // coin pickup
+    for (let i = coinDrops.length - 1; i >= 0; i--) {
+      const g = coinDrops[i];
+      if (dist(player.x, player.y, g.x, g.y) <= player.pickupRadius) {
+        state.coins += g.amount;
+        addFloatText(g.x, g.y, '+' + g.amount, COLORS.coin);
+        spawnSparks(g.x, g.y, COLORS.coin, 6, 40, 160);
+        coinDrops.splice(i, 1);
+      }
+    }
+  }
+
+  function updateEnemies(dt) {
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+      const d = dist(e.x, e.y, core.x, core.y);
+      const attackRange = core.r + e.r + 6;
+      if (d > attackRange) {
+        const angle = Math.atan2(core.y - e.y, core.x - e.x);
+        e.x += Math.cos(angle) * e.speed * dt;
+        e.y += Math.sin(angle) * e.speed * dt;
+      } else {
+        e.attackTimer -= dt;
+        if (e.attackTimer <= 0) {
+          e.attackTimer = e.attackInterval;
+          core.hp -= e.dmgToCore;
+          addFloatText(core.x, core.y - core.r - 10, '-' + e.dmgToCore, '#ff6b6b');
+          if (core.hp <= 0) { core.hp = 0; endGame(false); }
+        }
+      }
+      if (e.hp <= 0) {
+        spawnSparks(e.x, e.y, e.color, 10, 80, 260);
+        killEnemy(e);
+        enemies.splice(i, 1);
+      }
+    }
+  }
+
+  function updateTowers(dt) {
+    for (const t of towers) {
+      if (!t.built) continue;
+      t.cooldown -= dt;
+      if (t.cooldown <= 0) {
+        let target = null, best = Infinity;
+        for (const e of enemies) {
+          const d = dist(t.x, t.y, e.x, e.y);
+          if (d <= towerRange(t) && d < best) { best = d; target = e; }
+        }
+        if (target) {
+          t.cooldown = 1 / towerFireRate(t);
+          const angle = Math.atan2(target.y - t.y, target.x - t.x);
+          fireBullet(t.x, t.y, angle, towerDamage(t), 520, COLORS.bulletTower, true);
+        }
+      }
+    }
+  }
+
+  function updateBullets(dt) {
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      let hit = false;
+      for (const e of enemies) {
+        if (dist(b.x, b.y, e.x, e.y) <= e.r + b.r) {
+          e.hp -= b.damage;
+          e.hitFlash = 0.08;
+          spawnSparks(b.x, b.y, b.color, 4, 40, 140);
+          hit = true;
+          break;
+        }
+      }
+      if (hit || b.life <= 0 || b.x < -50 || b.y < -50 || b.x > WORLD.w + 50 || b.y > WORLD.h + 50) {
+        bullets.splice(i, 1);
+      }
+    }
+  }
+
+  function updateFloatTexts(dt) {
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const f = floatTexts[i];
+      f.life -= dt; f.y += f.vy * dt * 0.5;
+      if (f.life <= 0) floatTexts.splice(i, 1);
+    }
+  }
+
+  function updateHud() {
+    UI.setCoins(state.coins);
+    UI.setCoreHealth(core.hp / core.maxHp);
+    const remaining = Math.max(0, WIN_TIME - state.elapsed);
+    const m = Math.floor(remaining / 60), s = Math.floor(remaining % 60);
+    UI.setTimer(m + ':' + String(s).padStart(2, '0'));
+  }
+
+  function updateCamera() {
+    camera.x = clamp(player.x - canvas.width / 2, -200, WORLD.w - canvas.width + 200);
+    camera.y = clamp(player.y - canvas.height / 2, -200, WORLD.h - canvas.height + 200);
+  }
+
+  function endGame(won) {
+    if (state.ended) return;
+    state.ended = true;
+    state.running = false;
+    const subText = won
+      ? 'You protected Sparkle Town for 10 whole minutes! Amazing job!'
+      : 'Sparkle Town needs a little more help. You lasted ' + formatTime(state.elapsed) + ' — try again!';
+    UI.showEndScreen(won, subText);
+  }
+  function formatTime(t) {
+    const m = Math.floor(t / 60), s = Math.floor(t % 60);
+    return m + ':' + String(s).padStart(2, '0');
+  }
+
+  UI.restartBtnEl.addEventListener('click', () => window.location.reload());
+
+  function update(dt) {
+    if (!state.running) return;
+    state.elapsed += dt;
+    if (state.elapsed >= WIN_TIME) { endGame(true); return; }
+    updateSpawner(dt);
+    updatePlayer(dt);
+    updateEnemies(dt);
+    updateTowers(dt);
+    updateBullets(dt);
+    updateFloatTexts(dt);
+    updateParticles(dt);
+    updateCamera();
+    updateTooltip();
+    updateHud();
+  }
+
+  // ---------- Render ----------
+  function drawGround() {
+    ctx.fillStyle = COLORS.ground;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = COLORS.groundLine;
+    ctx.lineWidth = 1;
+    const grid = 80;
+    const offX = -camera.x % grid, offY = -camera.y % grid;
+    for (let x = offX; x < canvas.width; x += grid) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    }
+    for (let y = offY; y < canvas.height; y += grid) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+  }
+
+  function drawPaths() {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(196,168,110,0.30)';
+    ctx.lineWidth = 24;
+    ctx.lineCap = 'round';
+    const hubs = [forge, ...towers];
+    const a = worldToScreen(core.x, core.y);
+    for (const h of hubs) {
+      const b = worldToScreen(h.x, h.y);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawTree(sx, sy, scale) {
+    drawShadow(sx, sy, 15 * scale);
+    ctx.fillStyle = '#8a6a3f';
+    ctx.fillRect(sx - 3 * scale, sy - 4 * scale, 6 * scale, 15 * scale);
+    const grad = ctx.createRadialGradient(sx - 7 * scale, sy - 24 * scale, 4 * scale, sx, sy - 15 * scale, 20 * scale);
+    grad.addColorStop(0, '#7fdc63');
+    grad.addColorStop(1, '#3fa848');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(sx, sy - 17 * scale, 15 * scale, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx - 10 * scale, sy - 11 * scale, 10.5 * scale, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx + 10 * scale, sy - 11 * scale, 10.5 * scale, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawBush(sx, sy, scale) {
+    drawShadow(sx, sy, 10 * scale);
+    const grad = ctx.createRadialGradient(sx - 4 * scale, sy - 4 * scale, 2 * scale, sx, sy, 10 * scale);
+    grad.addColorStop(0, '#79cf5c');
+    grad.addColorStop(1, '#41a34a');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(sx, sy, 8.5 * scale, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx - 6 * scale, sy + 2 * scale, 5.5 * scale, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx + 6 * scale, sy + 2 * scale, 5.5 * scale, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawFlower(sx, sy, scale, color) {
+    drawShadow(sx, sy, 6 * scale);
+    const petalR = 3.4 * scale;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const px = sx + Math.cos(a) * petalR * 1.1;
+      const py = sy + Math.sin(a) * petalR * 1.1;
+      ctx.beginPath(); ctx.arc(px, py, petalR, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(sx, sy, petalR * 0.85, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffe066'; ctx.fill();
+  }
+
+  function drawRock(sx, sy, scale, rot) {
+    drawShadow(sx, sy, 9 * scale);
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(rot);
+    const grad = ctx.createLinearGradient(-8 * scale, -8 * scale, 8 * scale, 8 * scale);
+    grad.addColorStop(0, '#c9c2a8');
+    grad.addColorStop(1, '#948c72');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-8 * scale, -2 * scale);
+    ctx.lineTo(-3 * scale, -7 * scale);
+    ctx.lineTo(6 * scale, -5 * scale);
+    ctx.lineTo(8 * scale, 3 * scale);
+    ctx.lineTo(1 * scale, 7 * scale);
+    ctx.lineTo(-7 * scale, 4 * scale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawDecorations() {
+    for (const d of decorations) {
+      const s = worldToScreen(d.x, d.y);
+      if (s.x < -60 || s.x > canvas.width + 60 || s.y < -60 || s.y > canvas.height + 60) continue;
+      if (d.type === 'tree') drawTree(s.x, s.y, d.scale);
+      else if (d.type === 'bush') drawBush(s.x, s.y, d.scale);
+      else if (d.type === 'flower') drawFlower(s.x, s.y, d.scale, d.color);
+      else drawRock(s.x, s.y, d.scale, d.rot);
+    }
+  }
+
+  function drawVignette() {
+    const cx = canvas.width / 2, cy = canvas.height / 2;
+    const grad = ctx.createRadialGradient(
+      cx, cy, Math.min(canvas.width, canvas.height) * 0.35,
+      cx, cy, Math.max(canvas.width, canvas.height) * 0.75
+    );
+    grad.addColorStop(0, 'rgba(255,244,214,0)');
+    grad.addColorStop(1, 'rgba(255,214,150,0.2)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function drawFace(sx, sy, r, mouthStyle) {
+    const eyeOffsetX = r * 0.34;
+    const eyeY = sy - r * 0.05;
+    const eyeR = r * 0.22;
+    const pupilR = eyeR * 0.5;
+    for (const side of [-1, 1]) {
+      const ex = sx + side * eyeOffsetX;
+      ctx.beginPath(); ctx.arc(ex, eyeY, eyeR, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.beginPath(); ctx.arc(ex + side * pupilR * 0.25, eyeY + pupilR * 0.3, pupilR, 0, Math.PI * 2);
+      ctx.fillStyle = '#33302e'; ctx.fill();
+    }
+    ctx.beginPath();
+    if (mouthStyle === 'o') {
+      ctx.ellipse(sx, sy + r * 0.38, r * 0.13, r * 0.17, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#5a3a3a';
+      ctx.fill();
+    } else {
+      ctx.arc(sx, sy + r * 0.12, r * 0.3, 0.12 * Math.PI, 0.88 * Math.PI);
+      ctx.strokeStyle = '#33302e';
+      ctx.lineWidth = Math.max(1.4, r * 0.08);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+  }
+
+  function drawHealthBar(sx, sy, w, hpFrac, colorGood) {
+    const h = 7;
+    const x = sx - w / 2;
+    ctx.beginPath();
+    ctx.roundRect(x, sy, w, h, 3);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fill();
+    const fillW = w * clamp(hpFrac, 0, 1);
+    if (fillW > 0.5) {
+      const grad = ctx.createLinearGradient(x, sy, x, sy + h);
+      grad.addColorStop(0, shade(colorGood, 30));
+      grad.addColorStop(1, shade(colorGood, -15));
+      ctx.beginPath();
+      ctx.roundRect(x, sy, fillW, h, 3);
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.roundRect(x, sy, w, h, 3);
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  function drawTowerSpots() {
+    for (const t of towers) {
+      const s = worldToScreen(t.x, t.y);
+      if (t.built) {
+        ctx.fillStyle = COLORS.towerRange;
+        ctx.beginPath(); ctx.arc(s.x, s.y, towerRange(t), 0, Math.PI * 2); ctx.fill();
+        drawShadow(s.x, s.y, t.r);
+        drawShadedCircle(s.x, s.y, t.r, COLORS.tower, { lightPct: 40, darkPct: -25, strokeColor: '#1c241a' });
+      } else {
+        drawShadow(s.x, s.y, t.r);
+        const pulse = 0.4 + 0.35 * Math.sin(state.elapsed * 3);
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, t.r + 6, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255,255,255,${pulse.toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        drawShadedCircle(s.x, s.y, t.r, '#3a4a34', { lightPct: 30, darkPct: -20, strokeColor: '#1c241a' });
+      }
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 12px "Comic Sans MS", "Trebuchet MS", Arial';
+      ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 2;
+      ctx.fillText(t.built ? ('Lv' + t.level) : '+', s.x, s.y + 4);
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  function drawCore() {
+    const s = worldToScreen(core.x, core.y);
+    drawShadow(s.x, s.y, core.r);
+    drawShadedCircle(s.x, s.y, core.r, COLORS.core, {
+      lightPct: 45, darkPct: -25, strokeColor: '#5c4321', strokeWidth: 3,
+      glowColor: 'rgba(255,205,110,0.45)', glowBlur: 22,
+    });
+    ctx.fillStyle = '#2a1d0c';
+    ctx.font = 'bold 13px "Comic Sans MS", "Trebuchet MS", Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('HOME', s.x, s.y + 5);
+    drawHealthBar(s.x, s.y - core.r - 14, 70, core.hp / core.maxHp, '#4caf50');
+  }
+
+  function drawForge() {
+    const s = worldToScreen(forge.x, forge.y);
+    drawShadow(s.x, s.y, forge.r);
+    drawShadedCircle(s.x, s.y, forge.r, COLORS.forge, {
+      lightPct: 40, darkPct: -25, strokeColor: '#4a1c0f',
+      glowColor: 'rgba(255,140,60,0.5)', glowBlur: 16,
+    });
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px "Comic Sans MS", "Trebuchet MS", Arial';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 2;
+    ctx.fillText('POWER', s.x, s.y + 4);
+    ctx.shadowBlur = 0;
+  }
+
+  function drawEnemies() {
+    for (const e of enemies) {
+      const s = worldToScreen(e.x, e.y);
+      drawShadow(s.x, s.y, e.r);
+      drawShadedCircle(s.x, s.y, e.r, e.color, {
+        lightPct: 35, darkPct: -22,
+        flatFill: e.hitFlash > 0 ? '#fff' : null,
+      });
+      drawFace(s.x, s.y, e.r, e.type === 'tank' ? 'smile' : 'o');
+      drawHealthBar(s.x, s.y - e.r - 10, e.r * 2, e.hp / e.maxHp, '#ff8080');
+    }
+  }
+
+  function drawBullets() {
+    for (const b of bullets) {
+      const s = worldToScreen(b.x, b.y);
+      ctx.save();
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = b.color;
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawCoinDrops() {
+    for (const g of coinDrops) {
+      const s = worldToScreen(g.x, g.y);
+      drawShadow(s.x, s.y, g.r);
+      drawShadedCircle(s.x, s.y, g.r, COLORS.coin, {
+        lightPct: 50, darkPct: -15, strokeColor: '#8a6a10', strokeWidth: 1.5,
+        glowColor: 'rgba(255,212,71,0.7)', glowBlur: 10,
+      });
+    }
+  }
+
+  function drawPlayer() {
+    const s = worldToScreen(player.x, player.y);
+    const w = screenToWorld(mouse.x, mouse.y);
+    const angle = Math.atan2(w.y - player.y, w.x - player.x);
+    drawShadow(s.x, s.y, player.r);
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(angle);
+    ctx.fillStyle = shade(COLORS.playerGun, -10);
+    ctx.fillRect(0, -4, 26, 8);
+    ctx.restore();
+    drawShadedCircle(s.x, s.y, player.r, COLORS.player, { lightPct: 40, darkPct: -20, strokeColor: '#0a3d5c' });
+    drawFace(s.x, s.y, player.r, 'smile');
+  }
+
+  function drawFloatTexts() {
+    for (const f of floatTexts) {
+      const s = worldToScreen(f.x, f.y);
+      ctx.globalAlpha = clamp(f.life / 0.8, 0, 1);
+      ctx.fillStyle = f.color;
+      ctx.font = 'bold 14px "Comic Sans MS", "Trebuchet MS", Arial';
+      ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 3;
+      ctx.fillText(f.text, s.x, s.y);
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function render() {
+    drawGround();
+    drawPaths();
+    drawDecorations();
+    drawTowerSpots();
+    drawForge();
+    drawCore();
+    drawCoinDrops();
+    drawEnemies();
+    drawBullets();
+    drawParticles();
+    drawPlayer();
+    drawFloatTexts();
+    drawVignette();
+  }
+
+  // ---------- Main loop ----------
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
