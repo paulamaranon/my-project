@@ -1,0 +1,15 @@
+filename,entity,priority,suggested_size_px,description,notes
+player.png,Player character,high,128x128,"Hero explorer, front-facing idle pose, matches bright kid-friendly style",Currently a plain circle + gun rectangle + drawn-on face; this is the most-seen sprite in the game
+enemy_fast.png,Fast enemy ("Grumpie"),high,96x96,"Small quick purple critter with a leaning/spiky silhouette",Replaces the r=12 circle; must read as a visibly different shape from enemy_tank.png, not just a different color
+enemy_tank.png,Tank enemy ("Grumpie"),high,160x160,"Large slow orange critter with a hulking rounded-armor silhouette",Replaces the r=20 circle
+home_core.png,Town core ("Home"),high,220x220,"Central village heart/crystal or cottage the player defends",Replaces the largest circle (r=46) and the most visually prominent object on screen
+power_station.png,Forge ("Power Station"),medium,128x128,"Small magical workshop / anvil structure",Replaces the r=26 circle
+tower_built.png,Built tower,medium,128x128,"Small turret / watchtower structure",One base sprite reused for all 4 upgrade levels; level is already shown via HUD text so no separate art needed per level unless wanted later
+tower_empty.png,Empty tower spot marker,medium,96x96,"Ghost outline post or flag marking a buildable spot",Replaces the dashed-outline circle
+coin.png,Coin pickup,medium,64x64,"Spinning gold coin",Replaces the r=7 circle; a 4-8 frame spin sheet is a nice later upgrade but a static coin works fine to start
+tree.png,Tree decoration,low,128x128,"Round cartoon tree",Already reads as tree-shaped procedurally; a sprite mainly adds texture/detail rather than fixing a silhouette problem
+bush.png,Bush decoration,low,64x64,"Small rounded shrub",
+rock.png,Rock decoration,low,64x64,"Small cluster of stones",
+flower.png,Flower decoration,low,32x32,"Small 5-petal flower",One sprite can be recolor-tinted in canvas to cover the current 5 color variants instead of needing 5 separate files
+bullet_player.png,Player projectile,low,24x24,"Small glowing bolt (warm tone)",Optional — the current glow-dot rendering may already read fine at this size; lowest priority of the list
+bullet_tower.png,Tower projectile,low,24x24,"Small glowing bolt (cool tone)",Optional — same reasoning as bullet_player.png
